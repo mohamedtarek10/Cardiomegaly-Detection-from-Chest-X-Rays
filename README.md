@@ -171,12 +171,17 @@ The commands to start the training are in [Installation and running](#installati
 |---|---|
 | Model | DenseNet-121 pretrained on ImageNet, all layers are trained |
 | Loss | `BCEWithLogitsLoss` with the positive weight |
-| Optimizer | Adam, learning rate 1e-4, weight decay 1e-5 |
+| Optimizer | Adam, learning rate 1e-3, weight decay 1e-5 |
 | Batch size | 32 |
-| Epochs | up to 20, stops after 5 epochs without a better validation AUC |
-| Learning rate schedule | halved when the validation AUC stops improving |
+| Epochs | 100, `patience` is also 100, so the training does not stop early |
+| Monitored metric | validation F1 (`monitor='val_f1'`) |
+| Learning rate schedule | halved when the validation F1 stops improving |
 
-The weights of the epoch with the best validation AUC are saved to `ModelWeights/DenseNet121Weights.pth`. This folder is not in the repository. The test data is not used during training.
+The weights of the epoch with the best validation F1 are saved to `ModelWeights/DenseNet121Weights.pth`. This folder is not in the repository. Each run overwrites this file, so change `save_path` to keep the weights of an earlier run.
+
+To choose the best epoch with another metric, change `monitor` in `fit` to `'val_auc'`, `'val_recall'`, `'val_precision'`, `'val_specificity'` or `'val_loss'`. To stop the training early, use a smaller `patience`, for example 5.
+
+The test data is not used during training. The last part of the notebook loads the best weights and evaluates them on the test data.
 
 ### Metrics
 
