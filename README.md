@@ -13,7 +13,7 @@ Project for the course CIT651 Statistical Analysis and Machine Learning.
 | `DataGenerator2D.py` | Loads one split (train, val or test) and gives batches ready for DenseNet-121 |
 | `data preprocessing.ipynb` | Loads the three splits, checks one batch and shows sample images |
 | `Models.py` | DenseNet-121 pretrained on ImageNet, with one output for cardiomegaly |
-| `Evaluation_matrices.py` | AUC, F1, sensitivity and specificity |
+| `Evaluation_matrices.py` | AUC, precision, recall, F1 and specificity |
 | `Training.py` | Training loop, evaluation, saving the best weights and early stopping |
 | `cardiomegaly training_DenseNet121.ipynb` | Trains the model and plots the results of each epoch |
 
@@ -66,16 +66,72 @@ The code takes the labels from the folder names. `labels.csv` holds the extra de
 
 Horizontal flip is not used, because it would move the heart to the wrong side of the chest.
 
-## Installation
+## Installation and running
 
-Tested with Python 3.11, PyTorch 2.9.1 and torchvision 0.24.1 (CUDA 12.8), OpenCV 4.11, NumPy 1.26, scikit-learn 1.8 and Matplotlib 3.10.
+Run these commands in order, in Anaconda Prompt. Tested on Windows 10 with Python 3.11, PyTorch 2.9.1 and torchvision 0.24.1 (CUDA 12.8), OpenCV 4.11, NumPy 1.26, scikit-learn 1.8 and Matplotlib 3.10.
+
+**1. Download the code**
 
 ```
 git clone -b densenet-training https://github.com/mohamedtarek10/Cardiomegaly-Detection-from-Chest-X-Rays.git
-pip install torch torchvision opencv-python numpy scikit-learn matplotlib notebook
+cd Cardiomegaly-Detection-from-Chest-X-Rays
 ```
 
-To use an NVIDIA GPU, install the CUDA version of PyTorch from [pytorch.org](https://pytorch.org/get-started/locally/).
+**2. Add the dataset**
+
+Copy `cardiomegaly_dataset.zip` into this folder, then extract it. This creates the `train`, `val` and `test` folders and `labels.csv`.
+
+```
+tar -xf cardiomegaly_dataset.zip
+```
+
+**3. Create the environment**
+
+```
+conda create -n torch python=3.11 -y
+conda activate torch
+```
+
+If you already have an environment named `torch`, only activate it.
+
+**4. Install the packages**
+
+```
+pip install torch==2.9.1 torchvision==0.24.1 --index-url https://download.pytorch.org/whl/cu128
+pip install opencv-python numpy scikit-learn matplotlib notebook
+```
+
+The first command is for NVIDIA GPUs. Without one, use `pip install torch torchvision`, but the training will be much slower.
+
+**5. Register the environment in Jupyter**
+
+The notebooks use a kernel named `torch`.
+
+```
+python -m ipykernel install --user --name torch
+```
+
+**6. Check the GPU**
+
+```
+python -c "import torch; print('GPU:', torch.cuda.is_available())"
+```
+
+It should print `GPU: True`.
+
+**7. Start the training**
+
+```
+jupyter notebook "cardiomegaly training_DenseNet121.ipynb"
+```
+
+The notebook opens in the browser. Choose **Run > Run All Cells** to start the training. The first run downloads the pretrained weights (31 MB), then the results are printed after each epoch.
+
+To train without opening the browser, use this command instead. The results are saved in the notebook when it finishes:
+
+```
+jupyter nbconvert --to notebook --execute --inplace "cardiomegaly training_DenseNet121.ipynb"
+```
 
 ## Usage
 
@@ -109,7 +165,7 @@ loss = torch.nn.BCEWithLogitsLoss(pos_weight=train_data.positive_weight())
 
 ## Training
 
-Open `cardiomegaly training_DenseNet121.ipynb` and run all cells. The settings are:
+The commands to start the training are in [Installation and running](#installation-and-running). The settings are:
 
 | Setting | Value |
 |---|---|
@@ -121,6 +177,20 @@ Open `cardiomegaly training_DenseNet121.ipynb` and run all cells. The settings a
 | Learning rate schedule | halved when the validation AUC stops improving |
 
 The weights of the epoch with the best validation AUC are saved to `ModelWeights/DenseNet121Weights.pth`. This folder is not in the repository. The test data is not used during training.
+
+### Metrics
+
+Accuracy is not used, because about two thirds of the images are normal: a model that always predicts "normal" would get about 67% accuracy without detecting any cardiomegaly. These metrics are used instead:
+
+| Metric | Question it answers |
+|---|---|
+| Precision | Of the images predicted as cardiomegaly, how many really have it? |
+| Recall (sensitivity) | Of the cardiomegaly images, how many are detected? |
+| F1 | Balance between precision and recall |
+| Specificity | Of the normal images, how many are predicted as normal? |
+| AUC | How well are cardiomegaly images ranked above normal ones, at any threshold? |
+
+All of them except AUC use a threshold of 0.5 on the predicted probability.
 
 ## Limitations
 

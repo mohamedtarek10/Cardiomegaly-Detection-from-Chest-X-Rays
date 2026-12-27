@@ -12,8 +12,16 @@ def auc(y_true, y_pred):
     return float(roc_auc_score(y_true, y_pred))
 
 
-def sensitivity(y_true, y_pred, threshold=0.5):
-    """Fraction of the cardiomegaly images that are detected (recall)."""
+def precision(y_true, y_pred, threshold=0.5):
+    """Fraction of the images predicted as cardiomegaly that really have it.
+    Gives 0 when no image is predicted as cardiomegaly.
+    """
+    predicted = y_pred >= threshold
+    return float(np.mean(y_true[predicted] == 1)) if predicted.any() else 0.0
+
+
+def recall(y_true, y_pred, threshold=0.5):
+    """Fraction of the cardiomegaly images that are detected (also called sensitivity)."""
     return float(np.mean(y_pred[y_true == 1] >= threshold))
 
 
