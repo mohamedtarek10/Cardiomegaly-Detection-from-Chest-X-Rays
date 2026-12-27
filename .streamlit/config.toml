@@ -1,0 +1,6 @@
+[server]
+# Max size of the uploaded X-ray in MB
+maxUploadSize = 20
+
+[browser]
+gatherUsageStats = false

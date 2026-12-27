@@ -16,6 +16,8 @@ Project for the course CIT651 Statistical Analysis and Machine Learning.
 | `Evaluation_matrices.py` | AUC, precision, recall, F1 and specificity |
 | `Training.py` | Training loop, evaluation, saving the best weights and early stopping |
 | `cardiomegaly training_DenseNet121.ipynb` | Trains the model and plots the results of each epoch |
+| `Inference.py` | Loads the trained weights, predicts one X-ray and makes the Grad-CAM heatmap |
+| `app.py` | Web page to upload an X-ray and see the result |
 
 ## Dataset
 
@@ -73,7 +75,7 @@ Run these commands in order, in Anaconda Prompt. Tested on Windows 10 with Pytho
 **1. Download the code**
 
 ```
-git clone -b densenet-training https://github.com/mohamedtarek10/Cardiomegaly-Detection-from-Chest-X-Rays.git
+git clone -b web-app https://github.com/mohamedtarek10/Cardiomegaly-Detection-from-Chest-X-Rays.git
 cd Cardiomegaly-Detection-from-Chest-X-Rays
 ```
 
@@ -197,6 +199,28 @@ Accuracy is not used, because about two thirds of the images are normal: a model
 
 All of them except AUC use a threshold of 0.5 on the predicted probability.
 
+## Web app
+
+The app needs at least one trained `.pth` file in the `ModelWeights` folder. Install Streamlit once, then start the app from the project folder:
+
+```
+conda activate torch
+pip install streamlit
+streamlit run app.py
+```
+
+It opens in the browser at `http://localhost:8501`. Upload a frontal chest X-ray (PNG or JPG) to see the result, the model score and a heatmap of the areas that push the model towards cardiomegaly.
+
+The settings are in the sidebar:
+
+| Setting | Use |
+|---|---|
+| Model weights | Choose one of the `.pth` files in `ModelWeights`, the newest is first |
+| Threshold | The result is cardiomegaly when the score reaches this value. A lower value misses fewer cases, but gives more false alarms |
+| Show heatmap | Show or hide the Grad-CAM heatmap |
+
+The app uses the CPU and does not save the uploaded images. It warns about images that are colored, very small, very long or without contrast, but it can not recognize every image that is not a chest X-ray.
+
 ## Limitations
 
 - **Other diseases:** only 1,093 of the 2,776 cardiomegaly images (39%) show cardiomegaly alone, while the normal images have no disease at all. The model may partly learn "sick or healthy" instead of heart size, so the task is cardiomegaly vs. no finding.
@@ -211,7 +235,8 @@ This project is for education only and must not be used for medical diagnosis.
 - [x] Training code for DenseNet-121
 - [ ] Run the full training
 - [ ] Evaluate overall, by view position, and for cardiomegaly alone vs. with other diseases
-- [ ] Grad-CAM heatmaps to check that the model looks at the heart
+- [x] Web app with Grad-CAM heatmaps
+- [ ] Check on many images that the heatmaps are on the heart
 
 ## Reference
 
