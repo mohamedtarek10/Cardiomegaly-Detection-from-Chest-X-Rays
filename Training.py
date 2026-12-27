@@ -57,11 +57,13 @@ def print_progress(step, steps, start_time, results, end=''):
     print(f"\r{step}/{steps} [{bar}] - {seconds:.0f}s {1000 * seconds / step:.0f}ms/step{values}", end=end, flush=True)
 
 
-def train_one_epoch(model, generator, loss_fn, optimizer, scaler, device):
+def train_one_epoch(model, generator, loss_fn, optimizer, scaler, device, label_smoothing=0.0, warmup=None):
     '''
     Train the model one time on all the training images
     Inputs : generator --> batches of the training data
              scaler --> GradScaler for mixed precision
+             label_smoothing --> 0.1 changes the labels 0 and 1 to 0.05 and 0.95, only for the loss
+             warmup --> scheduler that raises the learning rate after each batch, or None
     Outputs: results --> dictionary of loss, auc, precision, recall, f1 and specificity.
                          They are measured during the epoch, while the model is still learning
     '''
@@ -79,11 +81,13 @@ def train_one_epoch(model, generator, loss_fn, optimizer, scaler, device):
         # Mixed precision makes the training faster on GPU
         with torch.autocast(device_type=device, enabled=device == 'cuda'):
             logits = model(images)
-            loss = loss_fn(logits, labels)
+            loss = loss_fn(logits, labels * (1 - label_smoothing) + label_smoothing / 2)
 
         scaler.scale(loss).backward()
         scaler.step(optimizer)
         scaler.update()
+        if warmup is not None:
+            warmup.step()
 
         total_loss += loss.item() * len(images)
         n_images += len(images)
@@ -120,7 +124,7 @@ def evaluate(model, generator, loss_fn, device):
 
 
 def fit(model, train_generator, val_generator, loss_fn, optimizer, save_path, epochs=20, patience=5, device='cuda',
-        monitor='val_auc'):
+        monitor='val_auc', label_smoothing=0.0, warmup_epochs=0):
     '''
     Train the model and save the weights of the epoch with the best monitored metric
     Inputs : model, loss_fn --> must already be on the device
@@ -129,6 +133,8 @@ def fit(model, train_generator, val_generator, loss_fn, optimizer, save_path, ep
              patience --> stop after this number of epochs without a better monitored metric
              monitor --> validation metric used to choose the best epoch: 'val_auc', 'val_f1', 'val_recall',
                          'val_precision', 'val_specificity' or 'val_loss'
+             label_smoothing --> makes the model less sure of the training labels, for example 0.1
+             warmup_epochs --> number of first epochs where the learning rate rises to its full value
     Outputs: history --> dictionary with one value per epoch for each metric
     '''
     os.makedirs(os.path.dirname(save_path) or '.', exist_ok=True)
@@ -138,6 +144,11 @@ def fit(model, train_generator, val_generator, loss_fn, optimizer, save_path, ep
     mode = 'min' if monitor == 'val_loss' else 'max'
     # Reduce the learning rate when the monitored metric stops improving
     reduce_lr = torch.optim.lr_scheduler.ReduceLROnPlateau(optimizer, mode=mode, factor=0.5, patience=2, min_lr=1e-6)
+    # Small steps at the start protect the pretrained weights
+    warmup = None
+    if warmup_epochs > 0:
+        warmup = torch.optim.lr_scheduler.LinearLR(optimizer, start_factor=0.1,
+                                                   total_iters=warmup_epochs * len(train_generator))
 
     history = {}
     best_value, best_epoch = None, 0
@@ -145,12 +156,13 @@ def fit(model, train_generator, val_generator, loss_fn, optimizer, save_path, ep
     for epoch in range(1, epochs + 1):
         print(f"Epoch {epoch}/{epochs}")
         start_time = time.time()
-        lr = optimizer.param_groups[0]['lr']
 
-        train_results = train_one_epoch(model, train_generator, loss_fn, optimizer, scaler, device)
+        train_results = train_one_epoch(model, train_generator, loss_fn, optimizer, scaler, device,
+                                        label_smoothing, warmup if epoch <= warmup_epochs else None)
         val_results, _ = evaluate(model, val_generator, loss_fn, device)
 
-        train_results['lr'] = lr
+        # Learning rate at the end of the epoch
+        train_results['lr'] = optimizer.param_groups[0]['lr']
         val_results = {'val_' + name: value for name, value in val_results.items()}
         current = val_results[monitor]
         reduce_lr.step(current)

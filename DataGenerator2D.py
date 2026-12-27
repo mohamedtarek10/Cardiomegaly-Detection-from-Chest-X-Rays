@@ -10,6 +10,7 @@ CLASSES = ["normal", "cardiomegaly"]
 class DataGenerator2D(Dataset):
     """Generates data for PyTorch
     Reads the X-rays of one split (train, val or test) and prepares them for DenseNet-121.
+    augment can be True, or a dictionary to change the strength, for example dict(max_angle=10, max_zoom=0.1)
     """
 
     def __init__(self, base_path, img_size=224, augment=False):
@@ -38,7 +39,8 @@ class DataGenerator2D(Dataset):
 
         # Augmentation is only for the training data
         if self.augment:
-            image = augment_image(image)
+            options = self.augment if isinstance(self.augment, dict) else {}
+            image = augment_image(image, **options)
 
         return normalize_image(image)
 

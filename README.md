@@ -3,7 +3,7 @@
 Detecting cardiomegaly (an enlarged heart) from chest X-rays with a DenseNet-121 model.
 Project for the course CIT651 Statistical Analysis and Machine Learning.
 
-**Status:** the data preprocessing and training code are finished. The full training run and the evaluation on the test data are not done yet.
+**Status:** the preprocessing, training and web app are finished. The best model has a validation AUC of 0.936, see [Results](#results). The final evaluation on the test data is not reported yet.
 
 ## Files
 
@@ -70,7 +70,7 @@ Horizontal flip is not used, because it would move the heart to the wrong side o
 
 ## Installation and running
 
-Run these commands in order, in Anaconda Prompt. Tested on Windows 10 with Python 3.11, PyTorch 2.9.1 and torchvision 0.24.1 (CUDA 12.8), OpenCV 4.11, NumPy 1.26, scikit-learn 1.8 and Matplotlib 3.10.
+Run these commands in order, in Anaconda Prompt. Tested on Windows 10 with Python 3.11, PyTorch 2.9.1 and torchvision 0.24.1 (CUDA 12.8), OpenCV 4.11, NumPy 1.26, scikit-learn 1.8, Matplotlib 3.10 and Streamlit 1.53.
 
 **1. Download the code**
 
@@ -100,7 +100,7 @@ If you already have an environment named `torch`, only activate it.
 
 ```
 pip install torch==2.9.1 torchvision==0.24.1 --index-url https://download.pytorch.org/whl/cu128
-pip install opencv-python numpy scikit-learn matplotlib notebook
+pip install opencv-python numpy scikit-learn matplotlib notebook "streamlit>=1.53"
 ```
 
 The first command is for NVIDIA GPUs. Without one, use `pip install torch torchvision`, but the training will be much slower.
@@ -134,6 +134,16 @@ To train without opening the browser, use this command instead. The results are 
 ```
 jupyter nbconvert --to notebook --execute --inplace "cardiomegaly training_DenseNet121.ipynb"
 ```
+
+**8. Start the web app**
+
+After the training has saved the weights in `ModelWeights`, run:
+
+```
+streamlit run app.py
+```
+
+See [Web app](#web-app) for how to use it. Next time, only `conda activate torch` and the command of step 7 or 8 are needed.
 
 ## Usage
 
@@ -175,15 +185,29 @@ The commands to start the training are in [Installation and running](#installati
 | Loss | `BCEWithLogitsLoss` with the positive weight |
 | Optimizer | Adam, learning rate 1e-3, weight decay 1e-5 |
 | Batch size | 32 |
-| Epochs | 100, `patience` is also 100, so the training does not stop early |
-| Monitored metric | validation F1 (`monitor='val_f1'`) |
-| Learning rate schedule | halved when the validation F1 stops improving |
+| Epochs | up to 100, stops after 15 epochs without a better validation loss (`patience=15`) |
+| Monitored metric | validation loss (`monitor='val_loss'`) |
+| Learning rate schedule | halved when the validation loss stops improving |
 
-The weights of the epoch with the best validation F1 are saved to `ModelWeights/DenseNet121Weights.pth`. This folder is not in the repository. Each run overwrites this file, so change `save_path` to keep the weights of an earlier run.
+The weights of the epoch with the lowest validation loss are saved to `ModelWeights/DenseNet121Weights_loss.pth`. This folder is not in the repository. Each run overwrites this file, so change `save_path` to keep the weights of an earlier run.
 
-To choose the best epoch with another metric, change `monitor` in `fit` to `'val_auc'`, `'val_recall'`, `'val_precision'`, `'val_specificity'` or `'val_loss'`. To stop the training early, use a smaller `patience`, for example 5.
+To choose the best epoch with another metric, change `monitor` in `fit` to `'val_auc'`, `'val_f1'`, `'val_recall'`, `'val_precision'` or `'val_specificity'`. To stop the training sooner, use a smaller `patience`.
 
 The test data is not used during training. The last part of the notebook loads the best weights and evaluates them on the test data.
+
+### Optional settings
+
+These settings can reduce overfitting. They are off by default:
+
+| Setting | Where | Example |
+|---|---|---|
+| Stronger augmentation | `DataGenerator2D` | `augment=dict(max_angle=12, max_shift=0.08, max_zoom=0.12, max_light=0.2)` |
+| Larger images | `DataGenerator2D` | `img_size=320` |
+| Dropout | `DenseNet121` | `dropout=0.4` (default 0.2) |
+| Label smoothing | `fit` | `label_smoothing=0.1` |
+| Learning rate warm-up | `fit` | `warmup_epochs=1` |
+
+The web app always uses images of 224 x 224, so a model trained with another size needs the same `img_size` in `predict`.
 
 ### Metrics
 
@@ -199,13 +223,29 @@ Accuracy is not used, because about two thirds of the images are normal: a model
 
 All of them except AUC use a threshold of 0.5 on the predicted probability.
 
+## Results
+
+These are results on the **validation** data with a threshold of 0.5. The test data was not used to compare the models.
+
+| Model | AUC | Precision | Recall | F1 | Specificity |
+|---|---|---|---|---|---|
+| **Settings of the notebook (best epoch: 8)** | **0.936** | 0.713 | 0.886 | 0.790 | 0.838 |
+| A: learning rate 1e-4 | 0.928 | 0.787 | 0.745 | 0.765 | 0.908 |
+| B: A + all the optional settings except larger images, AdamW with weight decay 1e-2 | 0.928 | 0.736 | 0.824 | 0.778 | 0.866 |
+| B with another random seed | 0.929 | 0.735 | 0.854 | 0.790 | 0.860 |
+| C: B + images of 320 x 320 | 0.933 | 0.685 | 0.880 | 0.771 | 0.816 |
+| C with another random seed | 0.923 | 0.650 | 0.907 | 0.757 | 0.777 |
+
+- None of the changes gave a better AUC than the settings of the notebook. The random seed alone changed the AUC by up to 0.01, so small differences are not meaningful.
+- All the models start to overfit early: the best epoch was between 4 and 8.
+- The best model is weaker on AP views (AUC 0.909) than on PA views (AUC 0.950).
+
 ## Web app
 
-The app needs at least one trained `.pth` file in the `ModelWeights` folder. Install Streamlit once, then start the app from the project folder:
+The app needs at least one trained `.pth` file in the `ModelWeights` folder. Start it from the project folder:
 
 ```
 conda activate torch
-pip install streamlit
 streamlit run app.py
 ```
 
@@ -233,8 +273,10 @@ This project is for education only and must not be used for medical diagnosis.
 
 - [x] Data preprocessing
 - [x] Training code for DenseNet-121
-- [ ] Run the full training
-- [ ] Evaluate overall, by view position, and for cardiomegaly alone vs. with other diseases
+- [x] Run the full training and compare different settings
+- [ ] Try weights pretrained on chest X-rays (not NIH, because they may have seen the test images)
+- [ ] Choose the final threshold on the validation data
+- [ ] Evaluate on the test data overall, by view position, and for cardiomegaly alone vs. with other diseases
 - [x] Web app with Grad-CAM heatmaps
 - [ ] Check on many images that the heatmaps are on the heart
 
