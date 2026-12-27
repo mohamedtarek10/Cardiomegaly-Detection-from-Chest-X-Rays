@@ -3,7 +3,7 @@
 Detecting cardiomegaly (an enlarged heart) from chest X-rays with a DenseNet-121 model.
 Project for the course CIT651 Statistical Analysis and Machine Learning.
 
-**Status:** data preprocessing is finished. Training and evaluation are not added yet.
+**Status:** the data preprocessing and training code are finished. The full training run and the evaluation on the test data are not done yet.
 
 ## Files
 
@@ -12,6 +12,10 @@ Project for the course CIT651 Statistical Analysis and Machine Learning.
 | `Preprocessing.py` | Functions to read, augment and normalize one X-ray |
 | `DataGenerator2D.py` | Loads one split (train, val or test) and gives batches ready for DenseNet-121 |
 | `data preprocessing.ipynb` | Loads the three splits, checks one batch and shows sample images |
+| `Models.py` | DenseNet-121 pretrained on ImageNet, with one output for cardiomegaly |
+| `Evaluation_matrices.py` | AUC, F1, sensitivity and specificity |
+| `Training.py` | Training loop, evaluation, saving the best weights and early stopping |
+| `cardiomegaly training_DenseNet121.ipynb` | Trains the model and plots the results of each epoch |
 
 ## Dataset
 
@@ -64,11 +68,11 @@ Horizontal flip is not used, because it would move the heart to the wrong side o
 
 ## Installation
 
-Tested with Python 3.11, PyTorch 2.9.1 (CUDA 12.8), OpenCV 4.11, NumPy 1.26 and Matplotlib 3.10.
+Tested with Python 3.11, PyTorch 2.9.1 and torchvision 0.24.1 (CUDA 12.8), OpenCV 4.11, NumPy 1.26, scikit-learn 1.8 and Matplotlib 3.10.
 
 ```
-git clone -b data-preprocessing https://github.com/mohamedtarek10/Cardiomegaly-Detection-from-Chest-X-Rays.git
-pip install torch opencv-python numpy matplotlib notebook
+git clone -b densenet-training https://github.com/mohamedtarek10/Cardiomegaly-Detection-from-Chest-X-Rays.git
+pip install torch torchvision opencv-python numpy scikit-learn matplotlib notebook
 ```
 
 To use an NVIDIA GPU, install the CUDA version of PyTorch from [pytorch.org](https://pytorch.org/get-started/locally/).
@@ -103,6 +107,21 @@ import torch
 loss = torch.nn.BCEWithLogitsLoss(pos_weight=train_data.positive_weight())
 ```
 
+## Training
+
+Open `cardiomegaly training_DenseNet121.ipynb` and run all cells. The settings are:
+
+| Setting | Value |
+|---|---|
+| Model | DenseNet-121 pretrained on ImageNet, all layers are trained |
+| Loss | `BCEWithLogitsLoss` with the positive weight |
+| Optimizer | Adam, learning rate 1e-4, weight decay 1e-5 |
+| Batch size | 32 |
+| Epochs | up to 20, stops after 5 epochs without a better validation AUC |
+| Learning rate schedule | halved when the validation AUC stops improving |
+
+The weights of the epoch with the best validation AUC are saved to `ModelWeights/DenseNet121Weights.pth`. This folder is not in the repository. The test data is not used during training.
+
 ## Limitations
 
 - **Other diseases:** only 1,093 of the 2,776 cardiomegaly images (39%) show cardiomegaly alone, while the normal images have no disease at all. The model may partly learn "sick or healthy" instead of heart size, so the task is cardiomegaly vs. no finding.
@@ -114,7 +133,8 @@ This project is for education only and must not be used for medical diagnosis.
 ## Next steps
 
 - [x] Data preprocessing
-- [ ] Train DenseNet-121
+- [x] Training code for DenseNet-121
+- [ ] Run the full training
 - [ ] Evaluate overall, by view position, and for cardiomegaly alone vs. with other diseases
 - [ ] Grad-CAM heatmaps to check that the model looks at the heart
 

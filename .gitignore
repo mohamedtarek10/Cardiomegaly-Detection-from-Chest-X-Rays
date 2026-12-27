@@ -5,6 +5,9 @@
 /labels.csv
 *.zip
 
+# Trained weights
+/ModelWeights/
+
 # Python
 __pycache__/
 .ipynb_checkpoints/

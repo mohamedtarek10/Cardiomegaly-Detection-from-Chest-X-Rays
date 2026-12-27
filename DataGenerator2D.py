@@ -52,8 +52,9 @@ class DataGenerator2D(Dataset):
         """Groups the images into batches
         :return: DataLoader that gives images (B, 3, H, W) and labels (B, 1)
         """
+        # persistent_workers keeps the workers alive between epochs, starting them is slow on Windows
         return DataLoader(self, batch_size=batch_size, shuffle=shuffle, num_workers=num_workers,
-                          pin_memory=torch.cuda.is_available())
+                          pin_memory=torch.cuda.is_available(), persistent_workers=num_workers > 0)
 
     def positive_weight(self):
         """Balances the two classes, to be used as pos_weight in BCEWithLogitsLoss
