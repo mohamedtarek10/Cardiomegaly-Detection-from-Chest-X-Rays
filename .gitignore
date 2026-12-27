@@ -1,0 +1,10 @@
+# Dataset
+/train/
+/val/
+/test/
+/labels.csv
+*.zip
+
+# Python
+__pycache__/
+.ipynb_checkpoints/
